@@ -1,0 +1,26 @@
+:root { color-scheme: dark; font: 14px "Segoe UI", sans-serif; background:#141414; color:#fafafa }
+body { margin:0; width:320px }
+header, .site { display:flex; align-items:center; gap:10px }
+header { padding:18px 20px 8px }
+img { border:1px solid #494949; border-radius:8px }
+h1 { margin:0; font-size:21px; letter-spacing:-.8px; flex:1 }
+main { padding:0 20px }
+output { display:block; font-size:13px; color:#ccc; margin:4px 0 22px 44px }
+fieldset { margin:0; padding:0; border:0 }
+legend { color:#bdbdbd; padding:0; margin-bottom:9px }
+div { display:grid; grid-template-columns:repeat(4,1fr); gap:5px }
+label, input { cursor:pointer }
+input { appearance:none; margin:0 }
+label:has([type=radio]) { position:relative }
+[type=radio] { position:absolute; inset:0; width:100%; height:100%; opacity:0 }
+span { display:block; text-align:center; font:bold 17px/44px Consolas, monospace; background:#272727; border-radius:7px }
+label:hover span { background:#393939 }
+:checked + span { background:#fafafa; color:#151515 }
+:focus-visible + span, [role=switch]:focus-visible { outline:2px solid white; outline-offset:2px }
+.site { border-top:1px solid #373737; margin-top:21px; padding:18px 0 20px; justify-content:space-between }
+strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500 }
+[role=switch] { flex:none; width:38px; height:22px; background:#555; border-radius:20px; padding:3px }
+[role=switch]::after { content:""; display:block; background:white; width:16px; height:16px; border-radius:50% }
+[role=switch]:checked { background:white }
+[role=switch]:checked::after { transform:translateX(16px); background:#141414 }
+[role=switch]:disabled { opacity:.4; cursor:default }

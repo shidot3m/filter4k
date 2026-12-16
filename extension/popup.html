@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Filter4K</title>
+<link rel="stylesheet" href="popup.css">
+<header>
+  <img src="icon.svg" width="32" height="32" alt="">
+  <h1>Filter4K</h1>
+  <input type="checkbox" role="switch" id="enabled" aria-label="Обработка на всех сайтах">
+</header>
+<main>
+  <output aria-live="polite"></output>
+  <fieldset>
+    <legend>Глобальный пресет</legend>
+    <div>
+      <label><input type="radio" name="mode" value="A"><span>A</span></label>
+      <label><input type="radio" name="mode" value="B"><span>B</span></label>
+      <label><input type="radio" name="mode" value="A+A"><span>A+A</span></label>
+      <label><input type="radio" name="mode" value="B+B"><span>B+B</span></label>
+    </div>
+  </fieldset>
+  <label class="site"><strong></strong><input type="checkbox" role="switch" id="allowed" aria-label="Обработка на этом сайте"></label>
+</main>
+<script src="settings.js"></script>
+<script src="popup.js"></script>
+</html>
