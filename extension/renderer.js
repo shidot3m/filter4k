@@ -2,7 +2,11 @@ class AnimeRenderer {
   constructor(canvas, passes) {
     this.canvas = canvas;
     const gl = this.gl = canvas.getContext("webgl2", {alpha:false, antialias:false, depth:false});
-    if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw Error("WebGL2");
+    if (!gl) throw Error("WebGL2");
+    if (!gl.getExtension("EXT_color_buffer_float")) {
+      this.dispose();
+      throw Error("WebGL2");
+    }
     this.passes = passes;
     this.programs = new Map();
     this.targets = [];

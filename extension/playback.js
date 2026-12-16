@@ -7,7 +7,7 @@
     session = null;
     if (callback) video.cancelVideoFrameCallback(callback);
     overlay?.disconnect();
-    canvas.remove();
+    canvas?.remove();
     renderer?.dispose();
   }
 
@@ -53,11 +53,21 @@
       if (session !== current) return;
       console.warn("Filter4K", error.message);
       stop();
-      session = {video, canvas, src:video.currentSrc, stream:video.srcObject, failed:true};
+      session = {video, src:video.currentSrc, stream:video.srcObject, failed:true};
       report(video.mediaKeys ? "Оригинал · защищённое видео" :
         error.name === "SecurityError" ? "Оригинал · нет доступа к кадрам" :
         error.message === "WebGL2" ? "Оригинал · WebGL 2 недоступен" : "Оригинал · обработка недоступна");
     }
+  }
+
+  function videoScore(video) {
+    if (!video.videoWidth || video.ended || (video.paused && video !== candidate)) return 0;
+    if (video.closest(".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,ytd-video-preview,ytd-moving-thumbnail-renderer,[data-ad-slot],[data-preview],.video-preview,.background-video")) return 0;
+    if (!video.checkVisibility({opacityProperty:true,visibilityProperty:true})) return 0;
+    const {width,height,top,bottom,left,right} = video.getBoundingClientRect();
+    if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) return 0;
+    if (video.muted && video.loop && !video.controls && !video.closest("[role=main],main,.html5-video-player") && width < 400) return 0;
+    return width * height * (video.paused ? 0.1 : 1);
   }
 
   function scan() {
@@ -65,13 +75,7 @@
     let best = null, area = 0;
     if (!document.hidden) {
       for (const video of document.querySelectorAll("video")) {
-        if (!video.videoWidth || video.ended || (video.paused && video !== candidate)) continue;
-        if (video.closest(".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,ytd-video-preview,ytd-moving-thumbnail-renderer,[data-ad-slot],[data-preview],.video-preview,.background-video")) continue;
-        if (!video.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
-        const {width,height,top,bottom,left,right} = video.getBoundingClientRect();
-        if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) continue;
-        if (video.muted && video.loop && !video.controls && !video.closest("[role=main],main,.html5-video-player") && width < 400) continue;
-        const value = width * height * (video.paused ? 0.1 : 1);
+        const value = videoScore(video);
         if (value > area) { best = video; area = value; }
       }
     }

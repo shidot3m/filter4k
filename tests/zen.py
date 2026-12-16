@@ -47,7 +47,15 @@ def check():
         return screenshot()
 
     first = frame()
-    frames = {first}
+    frames = {"A+A": first}
+    js("""for (const name of ['video-preview','background-video','ad-showing']) {
+            const v=document.querySelector('video').cloneNode();
+            v.className=name; v.muted=true; v.width=700;
+            document.body.append(v); v.play()
+        }""")
+    wait("Array.from(document.querySelectorAll('video')).every(v=>!v.paused)")
+    time.sleep(1)
+    wait("document.querySelectorAll('canvas').length === 1 && document.querySelector('canvas').clientWidth === 640")
     js("document.querySelector('video').className='video-preview'")
     wait("!document.querySelector('canvas')")
     js("""const v=document.querySelector('video');
@@ -67,14 +75,16 @@ def check():
         js(f"""document.querySelector('input[value="{mode}"]').click()""")
         time.sleep(.3)
         call("WebDriver:SwitchToWindow", handle=window["handle"])
-        frames.add(frame())
+        frames[mode] = frame()
         call("WebDriver:SwitchToWindow", handle=popup)
     js("document.querySelector('#enabled').click()")
     time.sleep(.3)
     call("WebDriver:SwitchToWindow", handle=window["handle"])
     wait("!document.querySelector('canvas') && !document.querySelector('video').paused")
     original = screenshot()
-    assert len(frames) == 4 and original not in frames, len(frames)
+    assert len(set(frames.values())) == 4 and original not in frames.values()
+    if os.getenv("MPV"):
+        compare_mpv(frames)
     print("Zen: preview, replacement, four distinct outputs and global switch")
 
 
@@ -83,14 +93,53 @@ def wait(expression):
         if js("return " + expression):
             return
         time.sleep(.2)
-    raise AssertionError(expression)
+    raise AssertionError((expression, js("return document.body.outerHTML.slice(0,800)")))
+
+
+def compare_mpv(frames):
+    script = root / "reference.lua"
+    script.write_text("""
+        mp.register_event("playback-restart", function()
+            mp.add_timeout(0.5, function()
+                mp.commandv("screenshot-to-file", "reference.png", "window")
+                mp.command("quit")
+            end)
+        end)
+    """)
+    for mode, chain in {
+        "A": ["Restore_CNN_VL", "Upscale_CNN_x2_VL", "AutoDownscalePre_x2", "AutoDownscalePre_x4"],
+        "B": ["Restore_CNN_Soft_VL", "Upscale_CNN_x2_VL", "AutoDownscalePre_x2", "AutoDownscalePre_x4"],
+        "A+A": ["Restore_CNN_VL", "Upscale_CNN_x2_VL", "Restore_CNN_M", "AutoDownscalePre_x2", "AutoDownscalePre_x4"],
+        "B+B": ["Restore_CNN_Soft_VL", "Upscale_CNN_x2_VL", "AutoDownscalePre_x2", "AutoDownscalePre_x4", "Restore_CNN_Soft_M"]
+    }.items():
+        names = ["Clamp_Highlights", *chain, "Upscale_CNN_x2_M"]
+        shaders = [str(Path("extension/shaders", name + ".glsl").resolve()) for name in names]
+        image = root / "reference.png"
+        image.unlink(missing_ok=True)
+        subprocess.run([os.environ["MPV"], "--no-config", "--vo=gpu", "--window-scale=2",
+                        "--no-border", "--hidpi-window-scale=no", "--no-input-default-bindings",
+                        "--pause", "--no-osc", "--osd-level=0", "--script=" + str(script),
+                        "--glsl-shaders=" + os.pathsep.join(shaders), str(site / "clip.webm")],
+                       cwd=root, timeout=20, check=True)
+        png = image.read_bytes()
+        size = tuple(int.from_bytes(png[i:i+4], "big") for i in (16,20))
+        assert size == (640,360), size
+        reference = crop(png, 12)
+        errors = {key: round(sum(abs(a-b) for a,b in zip(pixels, reference, strict=True))/len(reference), 3)
+                  for key, pixels in frames.items()}
+        print("Zen: mpv", mode, errors,flush=True)
+        assert errors[mode] < 8 and min(errors, key=errors.get) == mode, errors
 
 
 def screenshot():
     data = call("WebDriver:TakeScreenshot", full=False)["value"]
+    return crop(base64.b64decode(data), 20)
+
+
+def crop(image, offset):
     return subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-vf",
-                           "crop=600:320:20:20", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
-                          input=base64.b64decode(data), capture_output=True, check=True).stdout
+                           f"crop=600:320:{offset}:{offset}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+                          input=image, capture_output=True, check=True).stdout
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -98,7 +147,9 @@ with tempfile.TemporaryDirectory() as tmp:
     site = root / "site"
     site.mkdir()
     subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
-                    "testsrc2=size=320x180:rate=1,loop=loop=-1:size=1:start=0,fps=12", "-t", "4", "-g", "1", str(site / "clip.webm")], check=True)
+                    "testsrc2=size=320x180:rate=1,loop=loop=-1:size=1:start=0,fps=12",
+                    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                    "-t", "4", "-g", "1", str(site / "clip.webm")], check=True)
     (site / "index.html").write_text('<video width="640" autoplay muted loop src="clip.webm"></video>')
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=site))
     threading.Thread(target=server.serve_forever, daemon=True).start()

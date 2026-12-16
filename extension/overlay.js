@@ -12,6 +12,9 @@ class VideoOverlay {
     this.observer = new ResizeObserver(this.resize);
     this.observer.observe(video);
     video.addEventListener("resize", this.resize);
+    this.updateCaptions = () => this.layout();
+    video.textTracks.addEventListener("change", this.updateCaptions);
+    this.tracks = new Set();
     this.layout();
   }
 
@@ -38,7 +41,17 @@ class VideoOverlay {
     this.h = Math.max(1, Math.round(height * devicePixelRatio));
 
     // Browser-drawn controls and captions live inside the video element.
-    const captions = Array.from(video.textTracks).some(track => track.mode === "showing");
+    const cues = [];
+    for (const track of video.textTracks) {
+      if (!this.tracks.has(track)) {
+        this.tracks.add(track);
+        track.addEventListener("cuechange", this.updateCaptions);
+      }
+      if (track.mode === "showing" && track.activeCues) cues.push(...Array.from(track.activeCues));
+    }
+    // Positioned or multi-line cues can occupy any part of the browser's video layer.
+    const positioned = cues.length > 1 || cues.some(cue =>
+      cue.line !== "auto" || cue.vertical || cue.region || cue.text.includes("\n"));
     const controls = video.controls && (video.paused || video.matches(":hover,:focus-visible"));
     Object.assign(canvas.style, {
       position:nativeFullscreen ? "fixed" : "absolute",
@@ -46,12 +59,15 @@ class VideoOverlay {
       top:top + (boxHeight - height)/2 + "px",
       width:width + "px",
       height:height + "px",
-      clipPath:captions ? "inset(0 0 30%)" : controls ? "inset(0 0 60px)" : "none"
+      clipPath:positioned ? "inset(100%)" : cues.length ? "inset(0 0 30%)" :
+        controls ? "inset(0 0 60px)" : "none"
     });
   }
 
   disconnect() {
     this.observer.disconnect();
     this.video.removeEventListener("resize", this.resize);
+    this.video.textTracks.removeEventListener("change", this.updateCaptions);
+    for (const track of this.tracks) track.removeEventListener("cuechange", this.updateCaptions);
   }
 }
