@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 
 internal static class Package
 {
-    internal const string Version = "0.1.0";
+    internal const string Version = "0.1.1";
     internal static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Filter4K", Version);
     internal static readonly string Signed = Path.Combine(Folder, "Filter4K.xpi");

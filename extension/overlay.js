@@ -31,7 +31,7 @@ class VideoOverlay {
 
     const boxWidth = nativeFullscreen ? innerWidth : video.clientWidth;
     const boxHeight = nativeFullscreen ? innerHeight : video.clientHeight;
-    const fit = getComputedStyle(video).objectFit;
+    const {objectFit:fit, zIndex} = getComputedStyle(video);
     const scale = Math.min(boxWidth / video.videoWidth, boxHeight / video.videoHeight);
     const width = fit === "contain" ? video.videoWidth * scale : boxWidth;
     const height = fit === "contain" ? video.videoHeight * scale : boxHeight;
@@ -54,6 +54,7 @@ class VideoOverlay {
       cue.line !== "auto" || cue.vertical || cue.region || cue.text.includes("\n"));
     const controls = video.controls && (video.paused || video.matches(":hover,:focus-visible"));
     Object.assign(canvas.style, {
+      zIndex,
       position:nativeFullscreen ? "fixed" : "absolute",
       left:left + (boxWidth - width)/2 + "px",
       top:top + (boxHeight - height)/2 + "px",

@@ -1,11 +1,14 @@
 (() => {
+  if (globalThis.filter4kConnected) return;
+  globalThis.filter4kConnected = true;
   let port, mode, candidate, session, score, timer;
 
   function stop() {
     if (!session) return;
-    const {video, callback, canvas, renderer, overlay} = session;
+    const {video, callback, canvas, renderer, overlay, redraw} = session;
     session = null;
     if (callback) video.cancelVideoFrameCallback(callback);
+    if (redraw) video.removeEventListener("seeked", redraw);
     overlay?.disconnect();
     canvas?.remove();
     renderer?.dispose();
@@ -28,7 +31,7 @@
       function draw() {
         if (session !== current || document.hidden) return;
         try {
-          if (video.readyState >= 2) {
+          if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
             renderer.draw(video, overlay.w, overlay.h);
             if (!canvas.isConnected) {
               video.after(canvas);
@@ -44,6 +47,8 @@
         draw();
         if (session === current && !current.failed) current.callback = video.requestVideoFrameCallback(next);
       }
+      current.redraw = () => { if (video.paused) draw(); };
+      video.addEventListener("seeked", current.redraw);
       next();
     } catch (error) {
       fail(error);
@@ -61,7 +66,9 @@
   }
 
   function videoScore(video) {
-    if (!video.videoWidth || video.ended || (video.paused && video !== candidate)) return 0;
+    if (!video.videoWidth || video.ended) return 0;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA && video !== candidate) return 0;
+    if (video.paused && !video.currentTime && !video.played.length && video !== candidate) return 0;
     if (video.closest(".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,ytd-video-preview,ytd-moving-thumbnail-renderer,[data-ad-slot],[data-preview],.video-preview,.background-video")) return 0;
     if (!video.checkVisibility({opacityProperty:true,visibilityProperty:true})) return 0;
     const {width,height,top,bottom,left,right} = video.getBoundingClientRect();
@@ -106,7 +113,7 @@
     });
     scan();
   }
-  for (const name of ["playing","pause","ended","emptied","visibilitychange","fullscreenchange","resize"]) {
+  for (const name of ["playing","pause","seeked","loadeddata","ended","emptied","visibilitychange","fullscreenchange","resize"]) {
     document.addEventListener(name, scan, true);
   }
   window.addEventListener("pagehide", () => {

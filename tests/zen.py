@@ -37,16 +37,25 @@ def js(script):
 def check():
     call("WebDriver:NewSession", capabilities={})
     call("WebDriver:SetWindowRect", width=1200, height=800, x=20, y=20)
-    call("Addon:Install", path=str(Path("extension").resolve()), temporary=True)
     window = call("WebDriver:NewWindow", type="tab")
     call("WebDriver:SwitchToWindow", handle=window["handle"])
     call("WebDriver:Navigate", url=f"http://127.0.0.1:{server.server_port}/")
+    wait("document.querySelector('video').currentTime > 0")
+    js("document.querySelector('video').pause()")
+    call("Addon:Install", path=str(Path("extension").resolve()), temporary=True)
     def frame():
         wait("document.querySelector('canvas')?.getBoundingClientRect().width === 640")
         time.sleep(.3)
         return screenshot()
 
     first = frame()
+    js("document.querySelector('video').style.cssText='position:relative;z-index:2'")
+    time.sleep(1.2)
+    assert screenshot() == first, "Positioned player hides the processed frame"
+    js("document.querySelector('video').currentTime=1.5")
+    wait("!document.querySelector('video').seeking && document.querySelector('video').paused")
+    assert frame() == first
+    js("document.querySelector('video').play()")
     frames = {"A+A": first}
     js("""for (const name of ['video-preview','background-video','ad-showing']) {
             const v=document.querySelector('video').cloneNode();

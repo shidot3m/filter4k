@@ -52,5 +52,30 @@ browser.tabs.onUpdated.addListener((id, change) => {
     select(tab);
   }
 });
-browser.runtime.onMessage.addListener(({tabId}) =>
-  Promise.resolve(tabs.get(tabId)?.selected?.status || "Ожидание видео"));
+// Static content scripts only run on navigation. Attach to existing pages once
+// they become active, including the tab open during installation.
+const attaching = new Map();
+function attach(tabId) {
+  if (tabs.has(tabId)) return;
+  if (attaching.has(tabId)) return attaching.get(tabId);
+  const task = (async () => {
+    const tab = await browser.tabs.get(tabId);
+    if (!tab.active || tab.status !== "complete" || !siteFor(tab.url)) return;
+    for (const file of browser.runtime.getManifest().content_scripts[0].js) {
+      if (tabs.has(tabId)) break;
+      await browser.tabs.executeScript(tabId, {file, allFrames:true, matchAboutBlank:true});
+    }
+  })().catch(() => "Нет доступа к странице").finally(() => attaching.delete(tabId));
+  attaching.set(tabId, task);
+  return task;
+}
+
+browser.runtime.onInstalled.addListener(async () => {
+  for (const tab of await browser.tabs.query({active:true})) attach(tab.id);
+});
+browser.tabs.onActivated.addListener(({tabId}) => { attach(tabId); });
+browser.runtime.onMessage.addListener(async ({tabId}) => {
+  const error = await attach(tabId);
+  if (!tabs.has(tabId)) return error || "Обновите вкладку с видео";
+  return tabs.get(tabId).selected?.status || "Ожидание видео";
+});
