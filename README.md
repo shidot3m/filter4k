@@ -1,37 +1,90 @@
 # Filter4K
 
-Личное расширение для Zen на базе Firefox 142+. Для обработки нужны WebGL 2 и поддержка цветовых буферов с плавающей точкой.
+Filter4K is a browser extension for [Zen](https://zen-browser.app/) (Firefox 142+) that improves the main video of a page in real time with the Anime4K High-end presets. Everything runs locally in WebGL 2: the extension has no server of its own, sends nothing about your viewing and collects no telemetry.
 
-## Установка в Windows
+[Русская версия](README.ru.md)
 
-Запустите Filter4K-Setup.exe. Для первой установки нажмите «Открыть Mozilla и папку с ZIP». Войдите в Mozilla, выберите [самостоятельное распространение](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/) (On your own), загрузите выделенный архив и скачайте подписанный XPI. Отправка пакета требует вашего участия. Публичная карточка не нужна.
+## Features
 
-Перетащите XPI в окно установщика или нажмите «Выбрать подписанный XPI». Установщик сверит файлы со встроенным пакетом и передаст XPI в Zen для проверки подписи. Подтвердите установку. Filter4K подключается и к уже открытым вкладкам при их активации. Если панель предлагает обновить вкладку, перезагрузите страницу. При повторном запуске установщик использует копию XPI в %LOCALAPPDATA%\Filter4K\0.1.1 или Filter4K.xpi рядом с EXE.
+- Four Anime4K High-end chains: **A**, **B**, **A+A** (default) and **B+B**.
+- One global preset for all sites, plus a per-site exclusion list. Excluding a site also covers its subdomains.
+- Attaches automatically to the main video and follows it when a site replaces the episode or the player.
+- Stops processing in hidden tabs, releases the GPU context and resumes with the current settings when the tab returns.
+- Keeps the original video when frames are unavailable (for example protected streams) and reports the known reason in the popup.
+- Monochrome popup with a global switch, a site switch, the preset picker and the live status. The popup interface is currently in Russian.
 
-Для сборки из исходников выполните в PowerShell `./installer/build.ps1`. Нужен .NET Framework 4.8. EXE и ZIP появятся в `.scratch/browser-filters/`.
+## Requirements
 
-## Использование
+- Zen based on Firefox 142 or newer.
+- WebGL 2 with floating-point color buffers (`EXT_color_buffer_float`).
+- Enough video memory for the selected preset. Heavier presets can lower FPS; the extension does not switch them automatically.
 
-Откройте Filter4K в меню расширений. Верхний выключатель общий, нижний действует на указанный сайт и его поддомены. Выберите A, B, A+A или B+B. Начальный режим — A+A.
+## Installation
 
-Для разработки загрузите `extension/manifest.json` через `about:debugging#/runtime/this-firefox`. Временное дополнение удаляется при выходе.
+Release builds of Zen only run Mozilla-signed extensions.
 
-Панель показывает «Обработка» и название пресета после первого обработанного кадра. «Ожидание видео» означает, что плеер ещё не выбран. При подключённой защите контента панель показывает «Оригинал · защищённое видео».
+1. Get the signed XPI from the Releases page of this repository. On Windows you can also run `Filter4K-Setup.exe`, which verifies the bundled files and hands the XPI to Zen.
+2. In Zen open `about:addons`, click the gear icon, choose *Install Add-on From File…* and pick the XPI.
+3. Confirm the installation. Filter4K also attaches to already open tabs when they are activated; reload such a page if the popup suggests it.
 
-## Ограничения
+The add-on ID `filter4k@local.invalid` is already registered on AMO, so a new signature must be produced from the add-on's own AMO developer account (unlisted distribution).
 
-Расширение выбирает основное видимое видео по площади и признакам плеера. Реклама внутри потока, нестандартные превью, сложная вёрстка, закрытые теневые деревья и несколько одновременно играющих роликов могут привести к ошибкам выбора. При недоступности кадров, включая защищённые потоки, остаётся оригинал. Для штатных элементов управления и субтитров браузера нижняя часть кадра может оставаться исходной. Пока видны многострочные или позиционированные нативные субтитры, показывается весь исходный кадр. PiP не поддерживается.
+## Usage
 
-Обработка выполняется локально. Доступ ко всем сайтам нужен в том числе для встроенных плееров. Тяжёлые пресеты могут снижать FPS и расходовать значительный объём видеопамяти. Расширение не переключает их автоматически.
+Open Filter4K from the extensions menu. The upper switch is global, the lower one applies to the current site and its subdomains. Pick A, B, A+A or B+B.
 
-## Проверка
+The popup shows *Обработка* (processing) and the preset name after the first processed frame, *Ожидание видео* (waiting for video) while no player is selected, and *Оригинал · защищённое видео* (original, protected video) when content protection blocks access to frames.
 
-Из корня выполните `python tests/zen.py` с установленным FFmpeg в PATH. Путь к Zen задаётся переменной ZEN. Тест создаёт временный профиль с управлением через Marionette, открывает локальный ролик и панель расширения, сравнивает снимки одного кадра, проверяет смену ролика, превью и отключение обработки. Не используйте основной профиль для автоматизации.
+For development, open `about:debugging#/runtime/this-firefox`, choose *Load Temporary Add-on…* and select `extension/manifest.json`. A temporary add-on disappears when Zen exits.
 
-Для сравнения с эталоном задайте в переменной MPV путь к исполняемому файлу mpv. Для каждого режима тест сравнивает центральную область одного кадра с результатом mpv без пользовательской конфигурации.
+## Building
 
-Внешняя проверка нужна для YouTube, Rutube, Кинопоиска, jut.su и jut-su.net. Для каждого потока отметьте версию Zen, фактическую обработку или причину показа оригинала, работу субтитров и полноэкранного режима.
+The extension ZIP and the Windows installer are built with:
 
-## Источник
+```powershell
+./installer/build.ps1
+```
 
-Девять шейдеров и порядок проходов взяты из [Anime4K](https://github.com/bloc97/Anime4K/tree/7684e9586f8dcc738af08a1cdceb024cc184f426), лицензия MIT. Уведомления об авторстве сохранены в шейдерах. Результат зависит от преобразования цветов и масштабирования в браузере.
+The script needs .NET Framework 4.8 (it uses `csc.exe`). The ZIP and `Filter4K-Setup.exe` are written to `.scratch/browser-filters/`.
+
+## Testing
+
+From the repository root:
+
+```powershell
+python tests/zen.py
+```
+
+FFmpeg must be in `PATH`. Set `ZEN` to the Zen executable if it is not found automatically. The test creates a temporary profile controlled through Marionette, opens a local video and the extension popup, compares frames of one shot, and checks video switching, the preview and disabling processing. Never point it at your main profile.
+
+Set `MPV` to an mpv executable to compare every preset against a reference: the test compares the central area of one frame with mpv rendering without user configuration.
+
+Checks on YouTube, Rutube, Kinopoisk, jut.su and jut-su.net still need to be done by hand: for each stream note the Zen version, whether processing actually happened or why the original was shown, and whether subtitles and fullscreen work.
+
+## Limitations
+
+- The main video is picked by visible area and player hints. In-stream ads, unusual previews, complex layouts, closed shadow trees and several videos playing at once can lead to a wrong pick.
+- When frames are unavailable, including protected streams, the original video keeps playing.
+- With native browser controls and subtitles the bottom part of the frame can stay original. While multi-line or positioned native subtitles are visible, the whole original frame is shown.
+- Picture-in-Picture is not supported.
+- Heavy presets can drop FPS and use a lot of video memory.
+
+## Privacy
+
+The extension requests `storage` (for its settings) and `<all_urls>` (to reach embedded players on any site). Frames and settings never leave the browser; the extension makes no external requests and has no telemetry. Its AMO data collection declaration is *none*.
+
+## Repository layout
+
+- `extension/` – the WebExtension: manifest, popup, playback pipeline, WebGL renderer and Anime4K shaders.
+- `installer/` – the Windows installer (C#) and its build script.
+- `tests/zen.py` – the end-to-end check against Zen.
+- `docs/` – architecture notes and ADRs; `GLOSSARY.md` holds the domain terms.
+- `.scratch/browser-filters/spec.md` – the feature specification.
+
+## Credits
+
+The nine shaders and their pass order come from [Anime4K](https://github.com/bloc97/Anime4K/tree/7684e9586f8dcc738af08a1cdceb024cc184f426) by bloc97, licensed under MIT. The attribution notices are kept in the shaders.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

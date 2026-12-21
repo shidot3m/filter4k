@@ -1,0 +1,9 @@
+# Built packages and installers
+.scratch/browser-filters/*.zip
+.scratch/browser-filters/*.exe
+.scratch/browser-filters/*.xpi
+*.xpi
+
+# Python
+__pycache__/
+*.pyc
