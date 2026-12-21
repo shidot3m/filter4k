@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 
 internal static class Package
 {
@@ -32,6 +33,32 @@ internal static class Package
         using (var input = entry.Open()) return sha.ComputeHash(input);
     }
 
+    static string Name(ZipArchiveEntry entry)
+    {
+        // .NET Framework writes Windows separators into ZIP names; AMO uses forward slashes.
+        return entry.FullName.Replace('\\', '/');
+    }
+
+    static string Text(ZipArchiveEntry entry)
+    {
+        using (var reader = new StreamReader(entry.Open())) return reader.ReadToEnd();
+    }
+
+    static string Field(string manifest, string name)
+    {
+        var match = Regex.Match(manifest, "\"" + name + "\"\\s*:\\s*\"([^\"]+)\"");
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    // AMO re-serializes manifest.json, so its bytes differ from the submitted ZIP.
+    static bool Matches(ZipArchiveEntry original, ZipArchiveEntry signed)
+    {
+        if (original.FullName != "manifest.json")
+            return original.Length == signed.Length && Hash(original).SequenceEqual(Hash(signed));
+        string a = Text(original), b = Text(signed);
+        return Field(a, "version") == Field(b, "version") && Field(a, "id") == Field(b, "id");
+    }
+
     // Zen validates the signature. Match the payload before offering it to Zen.
     internal static void Import(string path)
     {
@@ -41,10 +68,9 @@ internal static class Package
         using (var original = new ZipArchive(Embedded()))
         {
             var files = xpi.Entries.Where(e => !e.FullName.StartsWith("META-INF/", StringComparison.OrdinalIgnoreCase)
-                && e.Name.Length > 0).ToDictionary(e => e.FullName);
+                && e.Name.Length > 0).ToDictionary(Name);
             if (xpi.GetEntry("META-INF/mozilla.rsa") == null || files.Count != original.Entries.Count ||
-                original.Entries.Any(e => !files.ContainsKey(e.FullName) || files[e.FullName].Length != e.Length ||
-                    !Hash(e).SequenceEqual(Hash(files[e.FullName]))))
+                original.Entries.Any(e => !files.ContainsKey(Name(e)) || !Matches(e, files[Name(e)])))
                 throw new InvalidDataException("Нужен подписанный Mozilla файл Filter4K " + Version + " (.xpi) с тем же содержимым.");
             if (!String.Equals(Path.GetFullPath(path), Signed, StringComparison.OrdinalIgnoreCase))
             {
